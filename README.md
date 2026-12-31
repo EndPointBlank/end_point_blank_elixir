@@ -474,8 +474,9 @@ propagates up (other than `EndPointBlank.UnauthorizedError`) — reports it via
 `EndPointBlank.Writers.ExceptionWriter` before re-raising, so your normal
 error handling / `Plug.ErrorHandler` still runs.
 
-Request and response bodies are JSON-encoded and truncated to 1024 bytes
-before being sent.
+Request and response bodies are JSON-encoded, masked (see
+[Data masking](#data-masking)) and then truncated to 1024 bytes before being
+sent. An uploaded file is reported as its filename and content type.
 
 For structured application logs, call `EndPointBlank.Writers.LogWriter`
 directly from anywhere in your app (it picks up the current request's UUID
@@ -594,6 +595,9 @@ Stacktraces and log messages are never masked.
 
 A bad regex or an unparseable path makes that rule a no-op rather than raising — masking never
 breaks the request it's protecting.
+
+The rules and the hook run on the whole body, before it is truncated, so a path rule applies
+however long the body is.
 
 **Credential and cookie headers are never sent.** Before any rule runs,
 `RequestWriter` and `ResponseWriter` drop these headers from their records,

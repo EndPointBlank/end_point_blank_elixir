@@ -170,6 +170,71 @@ defmodule EndPointBlank.Writers.RequestWriterTest do
     assert Jason.decode!(write(conn).payload["request"]) == %{"password" => "[redacted]"}
   end
 
+  test "masks a body over the limit before truncating it" do
+    # sc-1795: the body used to be cut first, and the cut JSON no longer
+    # decoded, so $.password found nothing and the value was sent.
+    Config.update(
+      masking_rules: [
+        %{target: "request_body", path: "$.password", regex: nil, replacement_value: "[redacted]"}
+      ]
+    )
+
+    conn = %{
+      Plug.Test.conn("POST", "/login")
+      | body_params: %{"password" => "hunter2", "zpad" => String.duplicate("x", 2_000)}
+    }
+
+    body = write(conn).payload["request"]
+
+    refute body =~ "hunter2"
+    assert body =~ "[redacted]"
+    assert String.ends_with?(body, "...")
+    assert byte_size(body) == 1024 + 3
+  end
+
+  test "drops a multi-byte character at the cut rather than splitting it" do
+    # Half a character is not valid UTF-8, and encoding the record would raise.
+    # Three offsets, so at least two of them put the limit inside a character.
+    for pad <- ["", "x", "xx"] do
+      conn = %{
+        Plug.Test.conn("POST", "/books")
+        | body_params: %{"title" => pad <> String.duplicate("€", 500)}
+      }
+
+      body = write(conn).payload["request"]
+
+      assert String.valid?(body)
+      assert String.ends_with?(body, "€...")
+    end
+  end
+
+  test "reports an upload by its filename and content type" do
+    upload = %Plug.Upload{
+      path: "/tmp/plug-123/secret-path",
+      filename: "cat.png",
+      content_type: "image/png"
+    }
+
+    conn = %{
+      Plug.Test.conn("POST", "/photos")
+      | body_params: %{"title" => "Cat", "photo" => upload, "more" => [%{"file" => upload}]}
+    }
+
+    described = %{"filename" => "cat.png", "content_type" => "image/png"}
+
+    assert Jason.decode!(write(conn).payload["request"]) == %{
+             "title" => "Cat",
+             "photo" => described,
+             "more" => [%{"file" => described}]
+           }
+  end
+
+  test "leaves out a body that cannot be encoded instead of raising" do
+    conn = %{Plug.Test.conn("POST", "/books") | body_params: %{"range" => %URI{}}}
+
+    assert write(conn).payload["request"] == nil
+  end
+
   # Plug.Conn.put_req_header/3 refuses "host" outright -- it would be shadowed
   # by conn.host for a normal caller, which is exactly why BaseUrl reads the
   # raw header instead. List.keystore/4 mirrors what put_req_header does

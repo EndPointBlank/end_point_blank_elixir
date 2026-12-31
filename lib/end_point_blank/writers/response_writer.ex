@@ -12,7 +12,7 @@ defmodule EndPointBlank.Writers.ResponseWriter do
       uuid: RequestStore.get_uuid(),
       status: conn.status,
       headers: Writers.reportable_headers(conn.resp_headers),
-      body: truncate(conn.resp_body),
+      body: to_binary(conn.resp_body),
       sent_at: utc_now(),
       route: conn.private[:epb_route] || conn.request_path,
       method: conn.method,
@@ -21,16 +21,13 @@ defmodule EndPointBlank.Writers.ResponseWriter do
     }
 
     payload = Masking.apply(payload, :response, Config.masking_rules(), Config.mask_hook())
+    payload = Writers.truncate_body(payload, :body)
 
     Writers.write(:responses, config.log_mode, [payload])
   end
 
-  defp truncate(nil), do: nil
-
-  defp truncate(s) do
-    bin = IO.iodata_to_binary(s)
-    if byte_size(bin) > 1024, do: binary_part(bin, 0, 1024) <> "...", else: bin
-  end
+  defp to_binary(nil), do: nil
+  defp to_binary(body), do: IO.iodata_to_binary(body)
 
   defp utc_now, do: DateTime.utc_now() |> DateTime.to_iso8601()
 end

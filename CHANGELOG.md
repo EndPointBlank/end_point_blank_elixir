@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- **Masking rules apply to bodies over 1024 bytes (sc-1795).** Request and
+  response records cut the body to 1024 bytes before masking it. A longer JSON
+  body no longer decoded, so a rule with a `:path` (such as `$.password`)
+  masked nothing and a value in the first 1024 bytes was sent as it was. The
+  body is now masked whole and then cut. `:mask_hook` also receives the whole
+  body.
+
+### Fixed
+
+- **A multipart upload no longer fails the request (sc-1796).** With
+  `EndPointBlank.Plug.ReportInteraction` after `Plug.Parsers`, an uploaded file
+  raised `Protocol.UndefinedError` while the request was being recorded, and
+  the application answered with a 500. An upload is now recorded as its
+  filename and content type, and a body that cannot be encoded is left out of
+  the record.
+- A body cut at 1024 bytes no longer ends in half a multi-byte character, which
+  made encoding the record raise.
+
 ## 0.13.0
 
 ### Added

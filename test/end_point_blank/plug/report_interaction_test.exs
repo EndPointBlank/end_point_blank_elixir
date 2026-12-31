@@ -83,6 +83,48 @@ defmodule EndPointBlank.Plug.ReportInteractionTest do
     end
   end
 
+  describe "a multipart upload" do
+    test "reaches the application and is reported by name (sc-1796)" do
+      # %Plug.Upload{} has no JSON encoder. Encoding it raised inside this plug,
+      # so the application answered its own upload with a 500.
+      body =
+        Enum.join(
+          [
+            "--epb",
+            ~s(content-disposition: form-data; name="title"),
+            "",
+            "Cat",
+            "--epb",
+            ~s(content-disposition: form-data; name="photo"; filename="cat.png"),
+            "content-type: image/png",
+            "",
+            "not really a png",
+            "--epb--",
+            ""
+          ],
+          "\r\n"
+        )
+
+      conn =
+        Plug.Test.conn("POST", "/photos", body)
+        |> Plug.Conn.put_req_header("content-type", "multipart/form-data; boundary=epb")
+        |> Plug.Parsers.call(Plug.Parsers.init(parsers: [:multipart]))
+        |> run()
+
+      assert conn.status == 200
+      assert %Plug.Upload{filename: "cat.png"} = conn.body_params["photo"]
+
+      assert_receive {:written, "/api/application_requests", payload}
+
+      assert Jason.decode!(payload["request"]) == %{
+               "title" => "Cat",
+               "photo" => %{"filename" => "cat.png", "content_type" => "image/png"}
+             }
+
+      refute_received {:written, "/api/application_errors", _}
+    end
+  end
+
   describe "the response report" do
     test "is written when the response is sent, not before" do
       conn = ReportInteraction.call(Plug.Test.conn("GET", "/books"), [])
