@@ -155,6 +155,18 @@ defmodule EndPointBlank.Writers.ResponseWriterTest do
       assert byte_size(payload["body"]) == 1024 + 3
     end
 
+    test "is reported by its size when it is not text" do
+      # Encoding these bytes as JSON raised, and the writer runs while the
+      # application is sending the response.
+      capture_payload()
+
+      image = <<137, 80, 78, 71, 13, 10, 26, 10, 255, 254>>
+      ResponseWriter.write(Plug.Conn.resp(Plug.Test.conn("GET", "/cat.png"), 200, image))
+
+      assert_receive {:captured_payload, payload}
+      assert payload["body"] == "[not text: 10 bytes]"
+    end
+
     test "is masked by a rule targeting the response body" do
       Config.update(
         masking_rules: [
@@ -169,6 +181,47 @@ defmodule EndPointBlank.Writers.ResponseWriterTest do
 
       assert_receive {:captured_payload, payload}
       assert Jason.decode!(payload["body"]) == %{"token" => "[redacted]"}
+    end
+
+    test "is masked before it is truncated" do
+      # sc-1795: the body used to be cut first, and the cut JSON no longer
+      # decoded, so $.password found nothing and the value was sent.
+      Config.update(
+        masking_rules: [
+          %{target: "response_body", path: "$.password", regex: nil, replacement_value: "[redacted]"}
+        ]
+      )
+
+      capture_payload()
+
+      body = Jason.encode!(%{"password" => "hunter2", "zpad" => String.duplicate("x", 2_000)})
+      ResponseWriter.write(Plug.Conn.resp(Plug.Test.conn("GET", "/x"), 200, body))
+
+      assert_receive {:captured_payload, payload}
+      refute payload["body"] =~ "hunter2"
+      assert payload["body"] =~ "[redacted]"
+      assert String.ends_with?(payload["body"], "...")
+      assert byte_size(payload["body"]) == 1024 + 3
+    end
+
+    test "reaches the mask hook whole, and what the hook returns is truncated" do
+      test_pid = self()
+
+      Config.update(
+        mask_hook: fn payload, _record_type ->
+          send(test_pid, {:hook_saw, payload.body})
+          %{payload | body: String.duplicate("y", 3_000)}
+        end
+      )
+
+      capture_payload()
+
+      whole = String.duplicate("x", 5_000)
+      ResponseWriter.write(Plug.Conn.resp(Plug.Test.conn("GET", "/x"), 200, whole))
+
+      assert_received {:hook_saw, ^whole}
+      assert_receive {:captured_payload, payload}
+      assert payload["body"] == String.duplicate("y", 1024) <> "..."
     end
   end
 end

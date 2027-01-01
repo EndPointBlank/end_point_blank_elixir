@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.13.1
+
+### Security
+
+- **Masking rules apply to bodies over 1024 bytes (sc-1795).** Request and
+  response records cut the body to 1024 bytes before masking it. A longer JSON
+  body no longer decoded, so a rule with a `:path` (such as `$.password`)
+  masked nothing and a value in the first 1024 bytes was sent as it was. The
+  body is now masked whole and then cut. `:mask_hook` also receives the whole
+  body.
+
+### Fixed
+
+- **A multipart upload no longer fails the request (sc-1796).** With
+  `EndPointBlank.Plug.ReportInteraction` after `Plug.Parsers`, an uploaded file
+  raised `Protocol.UndefinedError` while the request was being recorded, and
+  the application answered with a 500. An upload is now recorded as its
+  filename and content type, and a body that cannot be encoded is left out of
+  the record.
+- **A response that is not text no longer fails while it is sent.** An image, a
+  PDF or a gzipped body passed to `send_resp` raised `Jason.EncodeError` while
+  the response was being recorded. It is now recorded as its size, for example
+  `[not text: 5120 bytes]`.
+- A body cut at 1024 bytes no longer ends in half a multi-byte character, which
+  made encoding the record raise.
+
+### Documentation
+
+- **Versions are declared as `"1"`, not `"v1"`.** The endpoint registration
+  examples used `"v1"`, which never matches the `"1"` read from a request. An
+  endpoint already registered as `"v1"` should change to `"1"`: until it does,
+  its calls are not counted against that version and its `Deprecation` and
+  `Sunset` headers are never sent.
+
 ## 0.13.0
 
 ### Added

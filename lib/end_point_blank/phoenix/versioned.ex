@@ -8,8 +8,8 @@ defmodule EndPointBlank.Phoenix.Versioned do
         use Phoenix.Controller
         use EndPointBlank.Phoenix.Versioned
 
-        version_of :index, ["v1", "v2"]
-        version_of :index, ["v0"]
+        version_of :index, ["1", "2"]
+        version_of :index, ["0"]
 
         def index(conn, _params), do: ...
       end
