@@ -155,6 +155,18 @@ defmodule EndPointBlank.Writers.ResponseWriterTest do
       assert byte_size(payload["body"]) == 1024 + 3
     end
 
+    test "is reported by its size when it is not text" do
+      # Encoding these bytes as JSON raised, and the writer runs while the
+      # application is sending the response.
+      capture_payload()
+
+      image = <<137, 80, 78, 71, 13, 10, 26, 10, 255, 254>>
+      ResponseWriter.write(Plug.Conn.resp(Plug.Test.conn("GET", "/cat.png"), 200, image))
+
+      assert_receive {:captured_payload, payload}
+      assert payload["body"] == "[not text: 10 bytes]"
+    end
+
     test "is masked by a rule targeting the response body" do
       Config.update(
         masking_rules: [

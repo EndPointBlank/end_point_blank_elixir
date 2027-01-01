@@ -138,6 +138,19 @@ defmodule EndPointBlank.Plug.ReportInteractionTest do
       assert payload["status"] == 201
       assert payload["body"] == "made"
     end
+
+    test "does not stop a response that is not text from being sent" do
+      image = <<137, 80, 78, 71, 255, 254>>
+
+      conn =
+        Plug.Test.conn("GET", "/cat.png")
+        |> ReportInteraction.call([])
+        |> Plug.Conn.send_resp(200, image)
+
+      assert conn.state == :sent
+      assert conn.resp_body == image
+      assert_receive {:written, "/api/application_responses", %{"body" => "[not text: 6 bytes]"}}
+    end
   end
 
   describe "the per-request store" do

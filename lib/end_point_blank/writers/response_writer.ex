@@ -12,7 +12,7 @@ defmodule EndPointBlank.Writers.ResponseWriter do
       uuid: RequestStore.get_uuid(),
       status: conn.status,
       headers: Writers.reportable_headers(conn.resp_headers),
-      body: to_binary(conn.resp_body),
+      body: reportable_body(conn.resp_body),
       sent_at: utc_now(),
       route: conn.private[:epb_route] || conn.request_path,
       method: conn.method,
@@ -26,8 +26,18 @@ defmodule EndPointBlank.Writers.ResponseWriter do
     Writers.write(:responses, config.log_mode, [payload])
   end
 
-  defp to_binary(nil), do: nil
-  defp to_binary(body), do: IO.iodata_to_binary(body)
+  defp reportable_body(nil), do: nil
+
+  # An image, a PDF or a gzipped body is not valid UTF-8, and encoding the
+  # record as JSON would raise inside the host application's own response. Its
+  # size is reported instead (sc-1796).
+  defp reportable_body(body) do
+    binary = IO.iodata_to_binary(body)
+
+    if String.valid?(binary),
+      do: binary,
+      else: "[not text: #{byte_size(binary)} bytes]"
+  end
 
   defp utc_now, do: DateTime.utc_now() |> DateTime.to_iso8601()
 end

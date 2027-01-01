@@ -19,6 +19,10 @@
   the application answered with a 500. An upload is now recorded as its
   filename and content type, and a body that cannot be encoded is left out of
   the record.
+- **A response that is not text no longer fails while it is sent.** An image, a
+  PDF or a gzipped body passed to `send_resp` raised `Jason.EncodeError` while
+  the response was being recorded. It is now recorded as its size, for example
+  `[not text: 5120 bytes]`.
 - A body cut at 1024 bytes no longer ends in half a multi-byte character, which
   made encoding the record raise.
 

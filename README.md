@@ -476,7 +476,8 @@ error handling / `Plug.ErrorHandler` still runs.
 
 Request and response bodies are JSON-encoded, masked (see
 [Data masking](#data-masking)) and then truncated to 1024 bytes before being
-sent. An uploaded file is reported as its filename and content type.
+sent. An uploaded file is reported as its filename and content type, and a
+response that is not text, such as an image, as its size.
 
 For structured application logs, call `EndPointBlank.Writers.LogWriter`
 directly from anywhere in your app (it picks up the current request's UUID
