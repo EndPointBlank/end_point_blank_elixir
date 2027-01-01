@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.1
 
 ### Security
 
@@ -25,6 +25,14 @@
   `[not text: 5120 bytes]`.
 - A body cut at 1024 bytes no longer ends in half a multi-byte character, which
   made encoding the record raise.
+
+### Documentation
+
+- **Versions are declared as `"1"`, not `"v1"`.** The endpoint registration
+  examples used `"v1"`, which never matches the `"1"` read from a request. An
+  endpoint already registered as `"v1"` should change to `"1"`: until it does,
+  its calls are not counted against that version and its `Deprecation` and
+  `Sunset` headers are never sent.
 
 ## 0.13.0
 

@@ -10,12 +10,12 @@ repository:
 ```elixir
 def deps do
   [
-    {:end_point_blank_elixir, "~> 0.13.0"}
+    {:end_point_blank_elixir, "~> 0.13.1"}
   ]
 end
 ```
 
-Pin to the patch level (`~> 0.13.0`, not `~> 0.13`): before 1.0, breaking
+Pin to the patch level (`~> 0.13.1`, not `~> 0.13`): before 1.0, breaking
 changes ship in minor releases, so `~> 0.13` would accept a future 0.14.0.
 
 Or depend on a release tag of the git repo directly:
@@ -23,7 +23,7 @@ Or depend on a release tag of the git repo directly:
 ```elixir
 def deps do
   [
-    {:end_point_blank_elixir, git: "https://github.com/EndPointBlank/end_point_blank_elixir.git", tag: "v0.13.0"}
+    {:end_point_blank_elixir, git: "https://github.com/EndPointBlank/end_point_blank_elixir.git", tag: "v0.13.1"}
   ]
 end
 ```
@@ -540,8 +540,8 @@ defmodule MyAppWeb.BooksController do
   use Phoenix.Controller
   use EndPointBlank.Phoenix.Versioned
 
-  version_of :index, ["v1", "v2"]
-  version_of :index, ["v0"]
+  version_of :index, ["1", "2"]
+  version_of :index, ["0"]
 
   def index(conn, _params), do: ...
 end
@@ -551,6 +551,12 @@ end
 calls for the same action merge, deduplicated, in declaration order. Lifecycle
 state (Current, Deprecated, ...) is **not** declared in code — it is managed in
 the EndPointBlank portal, so changing it does not require a deploy.
+
+**Declare a version as the number alone: `"1"`, not `"v1"`.** `Accept: application/vnd.api.v1+json`,
+`X-Api-Version: v1`, `?version=v1` and `/v1/` in the path are all read as `"1"`, and EndPointBlank
+compares the two strings exactly. An endpoint declared as `"v1"` is still authorized, but its calls
+are not counted against that version, and callers never get its `Deprecation` and `Sunset` headers.
+With your own `version_finder`, declare exactly the strings it returns.
 
 `EndpointRegistrar.register/1` introspects `router.__routes__/0`, merges in
 any `version_of` metadata, and POSTs the versioned endpoints (path, HTTP
